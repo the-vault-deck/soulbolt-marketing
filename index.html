@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SOULBOLT — Append-Only Identity</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --accent: #38bdf8;
+      --text: #e5e7eb;
+      --secondary: #6b7280;
+      --muted: #9ca3af;
+      --white: #ffffff;
+      --border: rgba(56, 189, 248, 0.15);
+      --glow: rgba(56, 189, 248, 0.08);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* ── GRID OVERLAY ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(56,189,248,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56,189,248,0.03) 1px, transparent 1px);
+      background-size: 60px 60px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── SCAN LINE ── */
+    body::after {
+      content: '';
+      position: fixed;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0.12;
+      animation: scan 8s linear infinite;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    @keyframes scan {
+      0%   { top: -2px; }
+      100% { top: 100vh; }
+    }
+
+    /* ── LEDGER LINE ── */
+    .ledger-line {
+      position: fixed;
+      left: 72px;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: linear-gradient(180deg, transparent, var(--accent) 20%, var(--accent) 80%, transparent);
+      opacity: 0.08;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── NAV ── */
+    nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 48px;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-mark {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+
+    .nav-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--secondary);
+      letter-spacing: 0.1em;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    /* ── MAIN CONTAINER ── */
+    main {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* ── SECTION BASE ── */
+    section {
+      position: relative;
+      padding: 140px 48px 120px;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    section + section {
+      border-top: 1px solid var(--border);
+    }
+
+    /* ── SECTION COUNTER ── */
+    .section-index {
+      font-size: 11px;
+      color: var(--secondary);
+      letter-spacing: 0.15em;
+      margin-bottom: 48px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .section-index::after {
+      content: '';
+      flex: 1;
+      max-width: 120px;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ── HERO ── */
+    #hero {
+      padding-top: 180px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .hero-eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.25em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 32px;
+      opacity: 0;
+      animation: fadeUp 0.8s ease 0.2s forwards;
+    }
+
+    h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(42px, 7vw, 96px);
+      font-weight: 700;
+      line-height: 0.95;
+      letter-spacing: -0.02em;
+      color: var(--white);
+      margin-bottom: 32px;
+      opacity: 0;
+      animation: fadeUp 0.8s ease 0.4s forwards;
+    }
+
+    h1 .accent-line {
+      color: var(--accent);
+      display: block;
+    }
+
+    .hero-sub {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(16px, 2vw, 22px);
+      font-weight: 300;
+      color: var(--muted);
+      max-width: 560px;
+      line-height: 1.5;
+      margin-bottom: 64px;
+      opacity: 0;
+      animation: fadeUp 0.8s ease 0.6s forwards;
+    }
+
+    .hero-body {
+      font-size: 15px;
+      line-height: 1.8;
+      color: var(--secondary);
+      max-width: 640px;
+      opacity: 0;
+      animation: fadeUp 0.8s ease 0.8s forwards;
+    }
+
+    .hero-body .keyword {
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    /* ── SCROLL INDICATOR ── */
+    .scroll-cue {
+      position: absolute;
+      bottom: 48px;
+      left: 48px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 11px;
+      color: var(--secondary);
+      letter-spacing: 0.15em;
+      opacity: 0;
+      animation: fadeUp 1s ease 1.4s forwards;
+    }
+
+    .scroll-cue::before {
+      content: '';
+      display: block;
+      width: 1px;
+      height: 48px;
+      background: linear-gradient(180deg, var(--accent), transparent);
+      animation: drip 2s ease-in-out infinite;
+    }
+
+    @keyframes drip {
+      0%, 100% { transform: scaleY(1); transform-origin: top; }
+      50% { transform: scaleY(0.4); transform-origin: top; }
+    }
+
+    /* ── SECTION HEADINGS ── */
+    h2 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(28px, 4vw, 52px);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      color: var(--white);
+      margin-bottom: 16px;
+    }
+
+    .section-sub {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 16px;
+      font-weight: 300;
+      color: var(--accent);
+      letter-spacing: 0.05em;
+      margin-bottom: 40px;
+    }
+
+    .section-body {
+      font-size: 14px;
+      line-height: 1.9;
+      color: var(--secondary);
+      max-width: 600px;
+      margin-bottom: 40px;
+    }
+
+    /* ── FEATURE LIST ── */
+    .feature-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      max-width: 640px;
+    }
+
+    .feature-list li {
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      gap: 24px;
+      padding: 24px 0;
+      border-bottom: 1px solid var(--border);
+      align-items: start;
+    }
+
+    .feature-list li:first-child {
+      border-top: 1px solid var(--border);
+    }
+
+    .feat-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      color: var(--accent);
+      text-transform: uppercase;
+      padding-top: 2px;
+    }
+
+    .feat-desc {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    /* ── ECOSYSTEM NODES ── */
+    .node-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      background: var(--border);
+      margin-top: 48px;
+      max-width: 720px;
+    }
+
+    .node {
+      background: var(--bg);
+      padding: 36px 32px;
+      position: relative;
+      overflow: hidden;
+      transition: background 0.3s ease;
+    }
+
+    .node:hover {
+      background: rgba(56, 189, 248, 0.04);
+    }
+
+    .node::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: var(--accent);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 0.4s ease;
+    }
+
+    .node:hover::before {
+      transform: scaleX(1);
+    }
+
+    .node-product {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .node-name {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--white);
+      margin-bottom: 12px;
+    }
+
+    .node-desc {
+      font-size: 13px;
+      color: var(--secondary);
+      line-height: 1.7;
+    }
+
+    /* ── FOOTER / CTA ── */
+    #cta {
+      min-height: 60vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      padding-bottom: 160px;
+    }
+
+    #cta h2 {
+      font-size: clamp(36px, 5vw, 72px);
+      margin-bottom: 12px;
+    }
+
+    .cta-sub {
+      font-size: 14px;
+      color: var(--secondary);
+      letter-spacing: 0.05em;
+      margin-bottom: 48px;
+    }
+
+    .cta-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 36px;
+      background: transparent;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      text-decoration: none;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: color 0.3s ease;
+    }
+
+    .cta-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--accent);
+      transform: translateX(-100%);
+      transition: transform 0.3s ease;
+      z-index: 0;
+    }
+
+    .cta-btn:hover::before {
+      transform: translateX(0);
+    }
+
+    .cta-btn:hover {
+      color: var(--bg);
+    }
+
+    .cta-btn span {
+      position: relative;
+      z-index: 1;
+    }
+
+    .cta-arrow {
+      position: relative;
+      z-index: 1;
+      transition: transform 0.3s ease;
+    }
+
+    .cta-btn:hover .cta-arrow {
+      transform: translateX(4px);
+    }
+
+    /* ── LEGAL FOOTER ── */
+    footer {
+      position: relative;
+      z-index: 2;
+      border-top: 1px solid var(--border);
+      padding: 32px 48px;
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .footer-copy {
+      font-size: 11px;
+      color: var(--secondary);
+      letter-spacing: 0.1em;
+    }
+
+    .footer-tags {
+      display: flex;
+      gap: 24px;
+    }
+
+    .footer-tag {
+      font-size: 11px;
+      color: var(--secondary);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .footer-tag.live {
+      color: var(--accent);
+    }
+
+    /* ── DECORATIVE: HASH BLOCKS ── */
+    .hash-block {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 11px;
+      color: rgba(56, 189, 248, 0.06);
+      line-height: 1.6;
+      letter-spacing: 0.05em;
+      pointer-events: none;
+      user-select: none;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    /* ── ANIMATIONS ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 0.7s ease, transform 0.7s ease;
+    }
+
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 768px) {
+      nav { padding: 18px 24px; }
+      section { padding: 100px 24px 80px; }
+      footer { padding: 24px; flex-direction: column; gap: 16px; align-items: flex-start; }
+      .node-grid { grid-template-columns: 1fr; }
+      .feature-list li { grid-template-columns: 1fr; gap: 8px; }
+      .scroll-cue { left: 24px; }
+      .ledger-line { left: 24px; }
+      h1 { font-size: clamp(36px, 9vw, 64px); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="ledger-line"></div>
+
+  <!-- NAV -->
+  <nav>
+    <div class="nav-mark">SOULBOLT</div>
+    <div class="nav-status">
+      <div class="status-dot"></div>
+      LEDGER LIVE
+    </div>
+  </nav>
+
+  <main>
+
+    <!-- ── SECTION I: HERO ── -->
+    <section id="hero">
+      <div class="hero-eyebrow">ENTRY_001 // APPEND-ONLY IDENTITY</div>
+      <h1>
+        THE
+        <span class="accent-line">APPEND-ONLY</span>
+        IDENTITY.
+      </h1>
+      <p class="hero-sub">Your data is an artifact. Secure it with the Bolt.</p>
+      <p class="hero-body">
+        Digital identity has been reduced to a <span class="keyword">liquid commodity</span> —
+        traded, edited, and deleted by third-party interests.
+        SOULBOLT restores the solid state.
+        We provide the <span class="keyword">cryptographic substrate</span> for
+        non-repudiable records. Your creative history, your forensic audits,
+        and your life's data-exhaust are etched into a <span class="keyword">permanent ledger</span>.
+      </p>
+      <div class="scroll-cue">SCROLL TO CONTINUE</div>
+    </section>
+
+    <!-- ── SECTION II: MECHANISM ── -->
+    <section id="mechanism">
+      <div class="section-index reveal">ENTRY_002</div>
+      <h2 class="reveal">BEYOND THE CLOUD.<br>ABOVE THE EDITS.</h2>
+      <p class="section-sub reveal">Cryptographic Finality for the Everyman.</p>
+      <p class="section-body reveal">
+        SOULBOLT utilizes a proprietary hashing protocol to ensure that once
+        a record is committed, it is immutable.
+      </p>
+      <ul class="feature-list">
+        <li class="reveal">
+          <span class="feat-label">ZERO-ERASURE</span>
+          <span class="feat-desc">History cannot be rewritten. Every append is permanent. The ledger has no delete key.</span>
+        </li>
+        <li class="reveal">
+          <span class="feat-label">SOVEREIGN ACCESS</span>
+          <span class="feat-desc">Only the key-holder initiates the append. Your data moves when you move it. Not before.</span>
+        </li>
+        <li class="reveal">
+          <span class="feat-label">INTEROPERABLE BASE</span>
+          <span class="feat-desc">The foundational ledger for THIS GAME RULES. and CANTLIE.AI. One substrate. Every product.</span>
+        </li>
+      </ul>
+
+      <div class="hash-block" aria-hidden="true">
+        0x4a3f8c2b1d9e7a6f<br>
+        sha256:bolt_record_v1<br>
+        append_only:true<br>
+        mutable:false<br>
+        0x9d2c5e8b4f1a7c3d<br>
+        committed:2026-03-20<br>
+        0x7b8e2a4d6c9f1e5b
+      </div>
+    </section>
+
+    <!-- ── SECTION III: ECOSYSTEM ── -->
+    <section id="ecosystem">
+      <div class="section-index reveal">ENTRY_003</div>
+      <h2 class="reveal">THE SHARED LEDGER<br>OF TRUTH.</h2>
+      <p class="section-sub reveal">Powering the mAIn St. Solutions Suite.</p>
+      <p class="section-body reveal">
+        SOULBOLT is the silent engine of the mAIn St. ecosystem.
+        We do not store your data for our use — we bolt it down for yours.
+      </p>
+      <div class="node-grid reveal">
+        <div class="node">
+          <div class="node-product">PRODUCT_001</div>
+          <div class="node-name">THIS GAME RULES.</div>
+          <div class="node-desc">
+            SOULBOLT preserves the Creative Legacy of your play.
+            Every generated game is bolted — timestamped, hashed, yours.
+          </div>
+        </div>
+        <div class="node">
+          <div class="node-product">PRODUCT_002</div>
+          <div class="node-name">CANTLIE.AI</div>
+          <div class="node-desc">
+            SOULBOLT secures the Forensic Audit-Trail of your inquiries.
+            Every query, every answer — committed to permanent record.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── SECTION IV: CTA ── -->
+    <section id="cta">
+      <div class="section-index reveal">ENTRY_004 // TERMINAL</div>
+      <h2 class="reveal">SECURE<br>YOUR SOUL.</h2>
+      <p class="cta-sub reveal">Deployment via Sauvern Marketplace.</p>
+      <a
+        class="cta-btn reveal"
+        href="https://sauvern.com"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <span>VIEW PROTOCOL ON SAUVERN</span>
+        <span class="cta-arrow">→</span>
+      </a>
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer>
+    <span class="footer-copy">mAIn St. Solutions. 2026. Non-Repudiable. Non-Negotiable.</span>
+    <div class="footer-tags">
+      <span class="footer-tag live">LEDGER LIVE</span>
+      <span class="footer-tag">APPEND-ONLY</span>
+      <span class="footer-tag">ZERO ERASURE</span>
+    </div>
+  </footer>
+
+  <script>
+    // Intersection Observer for scroll reveals
+    const reveals = document.querySelectorAll('.reveal');
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry, i) => {
+          if (entry.isIntersecting) {
+            // Stagger siblings within the same section
+            const siblings = [...entry.target.parentElement.querySelectorAll('.reveal:not(.visible)')];
+            const index = siblings.indexOf(entry.target);
+            setTimeout(() => {
+              entry.target.classList.add('visible');
+            }, index * 80);
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
+    );
+
+    reveals.forEach(el => observer.observe(el));
+  </script>
+
+</body>
+</html>
